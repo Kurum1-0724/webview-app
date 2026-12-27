@@ -1,0 +1,6 @@
+{
+  "name": "KurumiPlayer",
+  "description": "纯前端驱动的安卓看番 WebView 应用，支持自定义源管理、并发搜索、虚拟滚动剧集列表、HLS 手势播放器与原生桥接下载。",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}

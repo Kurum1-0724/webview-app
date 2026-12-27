@@ -1,0 +1,639 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8">
+  <meta http-equiv="X-UA-Compatible" content="IE=edge">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover">
+  <meta name="theme-color" content="#0D0F14">
+  <meta name="format-detection" content="telephone=no">
+  <title>KurumiPlayer</title>
+  <link rel="stylesheet" href="style.css">
+  <!-- hls.js 由 app.js 异步动态加载，避免弱网/离线阻塞首屏，加载失败自动降级原生 <video> -->
+</head>
+<body>
+  <div id="app" class="app-shell">
+    <!-- 顶部栏 -->
+    <header class="top-bar" id="top-bar">
+      <!-- 搜索 Tab 顶部 -->
+      <div class="top-bar-inner" id="header-search">
+        <div class="search-box">
+          <span class="search-icon" aria-hidden="true">
+            <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
+              <circle cx="11" cy="11" r="7"></circle>
+              <line x1="20" y1="20" x2="16.2" y2="16.2"></line>
+            </svg>
+          </span>
+          <input id="search-input" type="search" placeholder="输入番名，并发检索已启用源" autocomplete="off" enterkeyhint="search" aria-label="搜索番剧">
+          <button id="search-clear-btn" class="icon-btn icon-btn-sm hidden" type="button" aria-label="清空搜索词">
+            <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round">
+              <line x1="18" y1="6" x2="6" y2="18"></line>
+              <line x1="6" y1="6" x2="18" y2="18"></line>
+            </svg>
+          </button>
+          <button id="search-submit-btn" class="search-submit-btn" type="button">搜索</button>
+        </div>
+        <button id="open-sources-btn" class="header-action-btn" type="button" aria-label="源管理设置">
+          <svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+            <ellipse cx="12" cy="5" rx="8" ry="3"></ellipse>
+            <path d="M4 5v6c0 1.66 3.58 3 8 3s8-1.34 8-3V5"></path>
+            <path d="M4 11v6c0 1.66 3.58 3 8 3s8-1.34 8-3v-6"></path>
+          </svg>
+          <span class="source-count-badge" id="enabled-source-badge">0</span>
+        </button>
+      </div>
+
+      <!-- 我的追番 Tab 顶部 -->
+      <div class="top-bar-inner hidden" id="header-following">
+        <div class="page-title-wrap">
+          <h1 class="page-title">我的追番</h1>
+          <span class="page-subtitle" id="following-count-label">0 部</span>
+        </div>
+        <div class="header-actions-group">
+          <button id="open-direct-play-btn" class="pill-btn" type="button" aria-label="直链播放">
+            <svg viewBox="0 0 24 24" width="15" height="15" fill="currentColor">
+              <path d="M8 5.14v13.72a1 1 0 0 0 1.5.86l11-6.86a1 1 0 0 0 0-1.72l-11-6.86a1 1 0 0 0-1.5.86z"></path>
+            </svg>
+            <span>直链播放</span>
+          </button>
+        </div>
+      </div>
+
+      <!-- 下载 Tab 顶部 -->
+      <div class="top-bar-inner hidden" id="header-downloads">
+        <div class="page-title-wrap">
+          <h1 class="page-title">离线下载</h1>
+          <span class="page-subtitle" id="downloads-count-label">0 项任务</span>
+        </div>
+        <div class="header-actions-group">
+          <button id="clear-completed-dl-btn" class="pill-btn" type="button" aria-label="清理已完成下载">
+            <svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+              <polyline points="3 6 5 6 21 6"></polyline>
+              <path d="M8 6V4h8v2"></path>
+              <path d="M19 6l-1 14H6L5 6"></path>
+            </svg>
+            <span>清理已完成</span>
+          </button>
+        </div>
+      </div>
+    </header>
+
+    <!-- 主内容区 -->
+    <main class="main-area" id="main-area">
+      <!-- Tab 1: 搜索 -->
+      <section class="tab-panel active" id="tab-search" aria-label="搜索番剧">
+        <div class="search-meta-bar" id="search-meta-bar">
+          <div class="status-chip" id="search-status-chip">
+            <span class="dot"></span>
+            <span id="search-status-text">已就绪</span>
+          </div>
+          <button class="text-link-btn" id="quick-direct-play-btn" type="button">
+            <svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+              <polygon points="5 3 19 12 5 21 5 3"></polygon>
+            </svg>
+            <span>直链播放 / 下载</span>
+          </button>
+        </div>
+
+        <!-- 失败源灰色提示条 -->
+        <div class="skipped-sources-bar hidden" id="skipped-sources-bar" role="status">
+          <svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+            <circle cx="12" cy="12" r="10"></circle>
+            <line x1="12" y1="8" x2="12" y2="12"></line>
+            <line x1="12" y1="16" x2="12.01" y2="16"></line>
+          </svg>
+          <span id="skipped-sources-text"></span>
+        </div>
+
+        <!-- 虚拟滚动搜索结果列表 -->
+        <div class="vscroll-container" id="search-results-scroller">
+          <div class="vscroll-inner" id="search-results-inner"></div>
+        </div>
+
+        <!-- 空态与引导 -->
+        <div class="empty-state" id="search-empty-state">
+          <div class="empty-icon-ring">
+            <svg viewBox="0 0 48 48" width="44" height="44" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round">
+              <rect x="6" y="10" width="36" height="28" rx="7"></rect>
+              <polygon points="20 18 32 24 20 30 20 18" fill="currentColor" stroke="none"></polygon>
+            </svg>
+          </div>
+          <h2 class="empty-title" id="search-empty-title">并发多源番剧检索</h2>
+          <p class="empty-desc" id="search-empty-desc">先在右上角「源管理」中添加并启用你的 JSON 接口源或静态规则源，即可并发检索并按标题相似度聚合排序。</p>
+          <div class="empty-actions">
+            <button class="btn btn-primary" id="empty-open-sources-btn" type="button">配置源节点</button>
+            <button class="btn btn-secondary" id="empty-open-spec-btn" type="button">查看接口约定</button>
+          </div>
+          <div class="recent-history hidden" id="search-history-box">
+            <div class="recent-history-head">
+              <span>最近搜索</span>
+              <button class="text-link-btn" id="clear-history-btn" type="button">清空</button>
+            </div>
+            <div class="history-chips" id="search-history-chips"></div>
+          </div>
+        </div>
+
+        <!-- 搜索加载态 -->
+        <div class="loading-overlay hidden" id="search-loading-state">
+          <div class="spinner"></div>
+          <p id="search-loading-text">正在并发请求已启用的源...</p>
+        </div>
+      </section>
+
+      <!-- Tab 2: 我的追番 -->
+      <section class="tab-panel" id="tab-following" aria-label="我的追番">
+        <div class="vscroll-container" id="following-scroller">
+          <div class="vscroll-inner" id="following-inner"></div>
+        </div>
+        <div class="empty-state hidden" id="following-empty-state">
+          <div class="empty-icon-ring">
+            <svg viewBox="0 0 48 48" width="44" height="44" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round">
+              <path d="M12 8h24a2 2 0 0 1 2 2v30l-14-8-14 8V10a2 2 0 0 1 2-2z"></path>
+            </svg>
+          </div>
+          <h2 class="empty-title">暂无追番记录</h2>
+          <p class="empty-desc">在番剧详情页点击「追番」，观看进度与自动续播点会持久保存在本地。</p>
+          <div class="empty-actions">
+            <button class="btn btn-primary" id="following-go-search-btn" type="button">前往搜索</button>
+          </div>
+        </div>
+      </section>
+
+      <!-- Tab 3: 下载 -->
+      <section class="tab-panel" id="tab-downloads" aria-label="离线下载">
+        <div class="bridge-status-banner" id="bridge-status-banner">
+          <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+            <path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"></path>
+          </svg>
+          <span id="bridge-status-text">正在检测原生桥接状态...</span>
+        </div>
+
+        <div class="filter-strip" id="download-filter-strip" role="tablist">
+          <button class="filter-chip active" data-filter="all" type="button">全部</button>
+          <button class="filter-chip" data-filter="active" type="button">等待/进行中</button>
+          <button class="filter-chip" data-filter="completed" type="button">已完成</button>
+          <button class="filter-chip" data-filter="failed" type="button">失败</button>
+        </div>
+
+        <div class="vscroll-container" id="downloads-scroller">
+          <div class="vscroll-inner" id="downloads-inner"></div>
+        </div>
+
+        <div class="empty-state hidden" id="downloads-empty-state">
+          <div class="empty-icon-ring">
+            <svg viewBox="0 0 48 48" width="44" height="44" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round">
+              <path d="M24 8v22"></path>
+              <polyline points="15 21 24 30 33 21"></polyline>
+              <path d="M10 34v4a2 2 0 0 0 2 2h24a2 2 0 0 0 2-2v-4"></path>
+            </svg>
+          </div>
+          <h2 class="empty-title">下载队列为空</h2>
+          <p class="empty-desc">在剧集详情页或播放器中点击下载按钮，任务将通过 window.NativeBridge 调度；无原生层时自动退化为网页下载并提醒。</p>
+        </div>
+      </section>
+    </main>
+
+    <!-- 底部导航栏 -->
+    <nav class="bottom-nav" id="bottom-nav" aria-label="主导航">
+      <button class="nav-tab active" data-tab="search" type="button">
+        <span class="nav-pill">
+          <svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round">
+            <circle cx="11" cy="11" r="7"></circle>
+            <line x1="20" y1="20" x2="16.2" y2="16.2"></line>
+          </svg>
+        </span>
+        <span class="nav-label">搜索</span>
+      </button>
+
+      <button class="nav-tab" data-tab="following" type="button">
+        <span class="nav-pill">
+          <svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round">
+            <path d="M6 4h12a1 1 0 0 1 1 1v16l-7-4.2L5 21V5a1 1 0 0 1 1-1z"></path>
+          </svg>
+        </span>
+        <span class="nav-label">我的追番</span>
+      </button>
+
+      <button class="nav-tab" data-tab="downloads" type="button">
+        <span class="nav-pill">
+          <svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round">
+            <path d="M12 3v12"></path>
+            <polyline points="7 10 12 15 17 10"></polyline>
+            <path d="M5 17v2a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2v-2"></path>
+          </svg>
+          <span class="nav-badge hidden" id="nav-download-badge">0</span>
+        </span>
+        <span class="nav-label">下载</span>
+      </button>
+    </nav>
+
+    <!-- 详情页滑出层 -->
+    <div class="overlay-page hidden" id="detail-page" aria-label="番剧详情">
+      <header class="overlay-header">
+        <button class="icon-btn" id="detail-back-btn" type="button" aria-label="返回">
+          <svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
+            <polyline points="15 18 9 12 15 6"></polyline>
+          </svg>
+        </button>
+        <div class="overlay-title-ellipsis" id="detail-header-title">番剧详情</div>
+        <button class="icon-btn" id="detail-follow-icon-btn" type="button" aria-label="收藏追番">
+          <svg id="detail-follow-svg" viewBox="0 0 24 24" width="21" height="21" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round">
+            <path d="M6 4h12a1 1 0 0 1 1 1v16l-7-4.2L5 21V5a1 1 0 0 1 1-1z"></path>
+          </svg>
+        </button>
+      </header>
+
+      <div class="detail-body">
+        <div class="detail-hero">
+          <div class="detail-cover-wrap" id="detail-cover-wrap">
+            <img id="detail-cover-img" class="detail-cover hidden" alt="番剧封面">
+            <div id="detail-cover-fallback" class="cover-fallback"></div>
+          </div>
+          <div class="detail-info">
+            <h2 class="detail-title" id="detail-title">--</h2>
+            <div class="detail-tags" id="detail-tags"></div>
+            <p class="detail-progress-summary" id="detail-progress-summary">已观看 0 / 0 集</p>
+            <div class="detail-cta-row">
+              <button class="btn btn-primary btn-sm" id="detail-continue-btn" type="button">开始观看</button>
+              <button class="btn btn-secondary btn-sm" id="detail-follow-btn" type="button">追番</button>
+            </div>
+          </div>
+        </div>
+
+        <div class="detail-synopsis-card">
+          <p class="detail-synopsis collapsed" id="detail-synopsis">暂无简介</p>
+          <button class="text-link-btn hidden" id="detail-synopsis-toggle" type="button">展开全部</button>
+        </div>
+
+        <div class="episode-toolbar">
+          <div class="episode-toolbar-left">
+            <span class="section-heading">剧集列表</span>
+            <span class="episode-count-pill" id="detail-episode-count">0 集</span>
+          </div>
+          <div class="episode-toolbar-right">
+            <div class="segmented-mini" id="episode-action-mode" role="group" aria-label="点击剧集动作">
+              <button class="seg-btn active" data-mode="play" type="button">播放</button>
+              <button class="seg-btn" data-mode="download" type="button">下载</button>
+            </div>
+            <button class="pill-btn pill-btn-compact" id="detail-sort-btn" type="button" aria-label="切换剧集排序">
+              <span id="detail-sort-label">正序</span>
+            </button>
+          </div>
+        </div>
+
+        <div class="detail-loading hidden" id="detail-loading">
+          <div class="spinner spinner-sm"></div>
+          <span>正在加载详情与剧集...</span>
+        </div>
+
+        <div class="detail-error hidden" id="detail-error"></div>
+
+        <!-- 虚拟滚动剧集网格 -->
+        <div class="vscroll-container episode-vscroll" id="episode-grid-scroller">
+          <div class="vscroll-inner" id="episode-grid-inner"></div>
+        </div>
+      </div>
+    </div>
+
+    <!-- 播放器全屏浮层 -->
+    <div class="player-overlay hidden" id="player-overlay" aria-label="视频播放器">
+      <div class="player-stage" id="player-stage">
+        <video id="video-element" class="video-el" playsinline webkit-playsinline preload="metadata"></video>
+        <div class="brightness-mask" id="brightness-mask"></div>
+
+        <!-- 手势感应层 -->
+        <div class="gesture-layer" id="gesture-layer"></div>
+
+        <!-- 顶部播放器标题栏 -->
+        <div class="player-chrome player-chrome-top" id="player-chrome-top">
+          <button class="icon-btn icon-btn-light" id="player-close-btn" type="button" aria-label="关闭播放器">
+            <svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
+              <polyline points="15 18 9 12 15 6"></polyline>
+            </svg>
+          </button>
+          <div class="player-title-wrap">
+            <div class="player-title" id="player-title">--</div>
+            <div class="player-engine-tag" id="player-engine-tag">HTML5</div>
+          </div>
+          <button class="icon-btn icon-btn-light" id="player-download-btn" type="button" aria-label="下载当前剧集">
+            <svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round">
+              <path d="M12 3v12"></path>
+              <polyline points="7 10 12 15 17 10"></polyline>
+              <path d="M5 17v2a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2v-2"></path>
+            </svg>
+          </button>
+        </div>
+
+        <!-- 中央手势与状态 HUD -->
+        <div class="player-hud hidden" id="player-hud">
+          <span class="player-hud-icon" id="player-hud-icon"></span>
+          <span class="player-hud-text" id="player-hud-text"></span>
+          <div class="player-hud-bar hidden" id="player-hud-bar">
+            <div class="player-hud-bar-fill" id="player-hud-bar-fill"></div>
+          </div>
+        </div>
+
+        <!-- 自动续播提示 -->
+        <div class="resume-banner hidden" id="resume-banner">
+          <span id="resume-banner-text">已从 00:00 自动续播</span>
+          <button id="resume-restart-btn" type="button">从头播放</button>
+        </div>
+
+        <!-- 缓冲 / 错误提示 -->
+        <div class="player-state-center hidden" id="player-buffering">
+          <div class="spinner"></div>
+        </div>
+        <div class="player-error-box hidden" id="player-error-box">
+          <p id="player-error-msg">视频加载失败</p>
+          <button class="btn btn-primary btn-sm" id="player-retry-btn" type="button">重试播放</button>
+        </div>
+
+        <!-- 底部控制条 -->
+        <div class="player-chrome player-chrome-bottom" id="player-chrome-bottom">
+          <div class="seek-row">
+            <span class="time-text" id="player-current-time">00:00</span>
+            <input type="range" id="player-seek-bar" class="seek-slider" min="0" max="100" value="0" step="0.1" aria-label="播放进度">
+            <span class="time-text" id="player-duration-time">00:00</span>
+          </div>
+          <div class="controls-row">
+            <div class="controls-left">
+              <button class="icon-btn icon-btn-light" id="player-play-btn" type="button" aria-label="播放或暂停">
+                <svg id="player-play-svg" viewBox="0 0 24 24" width="22" height="22" fill="currentColor">
+                  <path d="M8 5.14v13.72a1 1 0 0 0 1.5.86l11-6.86a1 1 0 0 0 0-1.72l-11-6.86a1 1 0 0 0-1.5.86z"></path>
+                </svg>
+              </button>
+              <button class="icon-btn icon-btn-light" id="player-prev-btn" type="button" aria-label="上一集">
+                <svg viewBox="0 0 24 24" width="20" height="20" fill="currentColor">
+                  <path d="M6 6h2v12H6zm3.5 6l8.5 6V6z"></path>
+                </svg>
+              </button>
+              <button class="icon-btn icon-btn-light" id="player-next-btn" type="button" aria-label="下一集">
+                <svg viewBox="0 0 24 24" width="20" height="20" fill="currentColor">
+                  <path d="M16 6h2v12h-2zm-2 6L5.5 18V6z"></path>
+                </svg>
+              </button>
+            </div>
+            <div class="controls-right">
+              <button class="ctrl-pill-btn" id="player-speed-btn" type="button">1.0x</button>
+              <button class="icon-btn icon-btn-light" id="player-fullscreen-btn" type="button" aria-label="全屏">
+                <svg id="player-fullscreen-svg" viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round">
+                  <polyline points="15 3 21 3 21 9"></polyline>
+                  <polyline points="9 21 3 21 3 15"></polyline>
+                  <line x1="21" y1="3" x2="14" y2="10"></line>
+                  <line x1="3" y1="21" x2="10" y2="14"></line>
+                </svg>
+              </button>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <!-- 竖屏下方的快捷信息与手势说明 -->
+      <div class="player-info-panel" id="player-info-panel">
+        <div class="player-info-head">
+          <div>
+            <div class="player-info-ep" id="player-info-ep">--</div>
+            <div class="player-info-sub" id="player-info-sub">进度自动保存 · 支持手势控制</div>
+          </div>
+          <span class="bridge-mini-pill" id="player-bridge-pill">WebView 播放</span>
+        </div>
+        <div class="gesture-tips">
+          <span class="gesture-tip">单击 暂停/播放</span>
+          <span class="gesture-tip">左右滑 调节进度</span>
+          <span class="gesture-tip">左侧上下滑 亮度</span>
+          <span class="gesture-tip">右侧上下滑 音量</span>
+          <span class="gesture-tip">双击 全屏</span>
+        </div>
+        <div class="player-ep-strip-wrap hidden" id="player-ep-strip-wrap">
+          <div class="player-ep-strip-title">选集切换</div>
+          <div class="player-ep-strip" id="player-ep-strip"></div>
+        </div>
+      </div>
+    </div>
+
+    <!-- 源管理弹窗 -->
+    <div class="sheet-backdrop hidden" id="sources-modal" role="dialog" aria-modal="true" aria-label="源管理">
+      <div class="sheet-panel sheet-full">
+        <header class="sheet-header">
+          <h2 class="sheet-title">源管理</h2>
+          <div class="sheet-header-actions">
+            <button class="pill-btn" id="open-spec-from-sources-btn" type="button">接口约定</button>
+            <button class="icon-btn" id="close-sources-modal-btn" type="button" aria-label="关闭源管理">
+              <svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round">
+                <line x1="18" y1="6" x2="6" y2="18"></line>
+                <line x1="6" y1="6" x2="18" y2="18"></line>
+              </svg>
+            </button>
+          </div>
+        </header>
+
+        <div class="sheet-body">
+          <div class="source-action-bar">
+            <button class="btn btn-primary btn-sm" id="add-source-btn" type="button">手动添加</button>
+            <button class="btn btn-secondary btn-sm" id="batch-import-btn" type="button">批量导入 JSON</button>
+            <button class="btn btn-ghost btn-sm" id="export-sources-btn" type="button">导出配置</button>
+          </div>
+
+          <p class="hint-note">
+            已内置 3 条示例源字段结构（使用 RFC 示例保留域名，不含真实商业站点）。请编辑替换为你的实际接口地址，或粘贴 JSON 批量导入。所有请求均带 8 秒超时保护。
+          </p>
+
+          <div class="sources-list" id="sources-list"></div>
+        </div>
+      </div>
+    </div>
+
+    <!-- 添加/编辑单个源表单弹窗 -->
+    <div class="sheet-backdrop hidden" id="source-editor-modal" role="dialog" aria-modal="true" aria-label="编辑源">
+      <div class="sheet-panel">
+        <header class="sheet-header">
+          <h2 class="sheet-title" id="source-editor-title">添加源</h2>
+          <button class="icon-btn" id="close-source-editor-btn" type="button" aria-label="关闭">
+            <svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round">
+              <line x1="18" y1="6" x2="6" y2="18"></line>
+              <line x1="6" y1="6" x2="18" y2="18"></line>
+            </svg>
+          </button>
+        </header>
+        <form class="sheet-body form-stack" id="source-editor-form">
+          <input type="hidden" id="src-field-id">
+          <label class="form-field">
+            <span>源名称</span>
+            <input type="text" id="src-field-name" placeholder="例如：自建番剧源" required>
+          </label>
+          <label class="form-field">
+            <span>API / 规则地址</span>
+            <input type="url" id="src-field-url" placeholder="https://example.invalid/api/v1" required>
+          </label>
+          <label class="form-field">
+            <span>源类型</span>
+            <select id="src-field-type">
+              <option value="json">JSON 接口</option>
+              <option value="static">静态规则</option>
+            </select>
+          </label>
+          <label class="form-field">
+            <span>字段映射（可选 JSON：搜索 / 详情 / 播放字段名）</span>
+            <textarea id="src-field-map" rows="4" placeholder='{"searchPath":"/search?q={keyword}","detailPath":"/detail/{id}","playField":"playUrl"}'></textarea>
+          </label>
+          <label class="form-field">
+            <span>自定义请求头（可选 JSON）</span>
+            <textarea id="src-field-headers" rows="2" placeholder='{"Referer":"https://example.invalid/"}'></textarea>
+          </label>
+          <label class="switch-row">
+            <span>保存后立即启用</span>
+            <input type="checkbox" id="src-field-enabled" checked>
+          </label>
+          <div class="form-actions">
+            <button class="btn btn-secondary" id="cancel-source-editor-btn" type="button">取消</button>
+            <button class="btn btn-primary" type="submit">保存源</button>
+          </div>
+        </form>
+      </div>
+    </div>
+
+    <!-- 批量导入 / 导出 JSON 弹窗 -->
+    <div class="sheet-backdrop hidden" id="import-modal" role="dialog" aria-modal="true" aria-label="批量导入 JSON">
+      <div class="sheet-panel">
+        <header class="sheet-header">
+          <h2 class="sheet-title" id="import-modal-title">批量导入源 JSON</h2>
+          <button class="icon-btn" id="close-import-modal-btn" type="button" aria-label="关闭">
+            <svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round">
+              <line x1="18" y1="6" x2="6" y2="18"></line>
+              <line x1="6" y1="6" x2="18" y2="18"></line>
+            </svg>
+          </button>
+        </header>
+        <div class="sheet-body form-stack">
+          <p class="hint-note" id="import-modal-hint">支持粘贴 JSON 数组（或单个源对象）。导入时自动跳过重复 ID。</p>
+          <textarea id="import-json-textarea" class="code-textarea" rows="10" placeholder='[{"name":"我的源","apiUrl":"https://example.invalid/api","type":"json","enabled":true}]'></textarea>
+          <div class="form-actions">
+            <button class="btn btn-secondary" id="fill-example-json-btn" type="button">填入模板</button>
+            <button class="btn btn-primary" id="confirm-import-json-btn" type="button">确认导入</button>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- 源接口约定说明弹窗 -->
+    <div class="sheet-backdrop hidden" id="spec-modal" role="dialog" aria-modal="true" aria-label="源接口约定">
+      <div class="sheet-panel sheet-full">
+        <header class="sheet-header">
+          <h2 class="sheet-title">源接口约定说明</h2>
+          <button class="icon-btn" id="close-spec-modal-btn" type="button" aria-label="关闭">
+            <svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round">
+              <line x1="18" y1="6" x2="6" y2="18"></line>
+              <line x1="6" y1="6" x2="18" y2="18"></line>
+            </svg>
+          </button>
+        </header>
+        <div class="sheet-body spec-content">
+          <div class="spec-card">
+            <h3>1. 搜索字段（Search）</h3>
+            <p><code>JSON 接口</code>：请求 <code>{apiUrl}/search?q={keyword}</code>（可通过 <code>fieldMap.searchPath</code> 自定义）。<br>
+               <code>静态规则</code>：直接拉取 <code>{apiUrl}</code> 列表 JSON，在本地按关键词匹配标题。</p>
+            <pre class="code-block">{
+  "results": [
+    {
+      "id": "anime-1001",
+      "title": "示例番剧标题",
+      "cover": "https://example.invalid/poster.jpg",
+      "year": "2026",
+      "status": "连载中",
+      "summary": "简短简介（可选）",
+      "detailUrl": "https://example.invalid/api/detail/anime-1001"
+    }
+  ]
+}</pre>
+          </div>
+
+          <div class="spec-card">
+            <h3>2. 详情字段（Detail）</h3>
+            <p>优先请求条目自带的 <code>detailUrl</code>，否则请求 <code>{apiUrl}/detail/{id}</code>（或 <code>fieldMap.detailPath</code>）。</p>
+            <pre class="code-block">{
+  "id": "anime-1001",
+  "title": "示例番剧标题",
+  "cover": "https://example.invalid/poster.jpg",
+  "description": "完整番剧简介",
+  "tags": ["奇幻", "冒险"],
+  "episodes": [
+    {
+      "ep": 1,
+      "title": "第 1 话 启程",
+      "playUrl": "https://example.invalid/stream/ep1.m3u8",
+      "headers": { "Referer": "https://example.invalid/" }
+    }
+  ]
+}</pre>
+          </div>
+
+          <div class="spec-card">
+            <h3>3. 播放地址字段（Play）</h3>
+            <p>每集需返回 <code>playUrl</code>（兼容 <code>url</code> / <code>src</code> / <code>streamUrl</code> 或自定义 <code>fieldMap.playField</code>）。若为二级解析接口，返回 <code>{ "playUrl": "https://.../index.m3u8" }</code> 即可。</p>
+            <pre class="code-block">// 支持的流格式：
+// - HLS (.m3u8)：优先 hls.js，失败降级 &lt;video src&gt;
+// - 直链 (.mp4 / .webm)：直接交给 &lt;video&gt; 或 NativeBridge</pre>
+          </div>
+
+          <div class="spec-card">
+            <h3>4. 源配置对象完整字段</h3>
+            <pre class="code-block">{
+  "id": "custom_json_1",
+  "name": "示例 JSON 接口",
+  "apiUrl": "https://example.invalid/api/v1",
+  "type": "json",          // "json" | "static"
+  "enabled": true,
+  "headers": {},
+  "fieldMap": {
+    "searchPath": "/search?q={keyword}",
+    "listField": "results",
+    "detailPath": "/detail/{id}",
+    "episodesField": "episodes",
+    "playField": "playUrl"
+  }
+}</pre>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- 直链播放 / 下载测试弹窗 -->
+    <div class="sheet-backdrop hidden" id="direct-play-modal" role="dialog" aria-modal="true" aria-label="直链播放与下载">
+      <div class="sheet-panel">
+        <header class="sheet-header">
+          <h2 class="sheet-title">直链播放 / 下载</h2>
+          <button class="icon-btn" id="close-direct-play-btn" type="button" aria-label="关闭">
+            <svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round">
+              <line x1="18" y1="6" x2="6" y2="18"></line>
+              <line x1="6" y1="6" x2="18" y2="18"></line>
+            </svg>
+          </button>
+        </header>
+        <div class="sheet-body form-stack">
+          <p class="hint-note">粘贴任意合法的 .m3u8 或 .mp4 直链地址，可立即调用手势播放器、hls.js 或 window.NativeBridge 下载接口。</p>
+          <label class="form-field">
+            <span>视频标题</span>
+            <input type="text" id="direct-title-input" placeholder="例如：测试视频 第 1 话">
+          </label>
+          <label class="form-field">
+            <span>视频地址（.m3u8 / .mp4）</span>
+            <input type="url" id="direct-url-input" placeholder="https://example.invalid/video.m3u8">
+          </label>
+          <label class="form-field">
+            <span>请求头 Headers（可选 JSON）</span>
+            <textarea id="direct-headers-input" rows="2" placeholder='{"User-Agent":"BangumiBox"}'></textarea>
+          </label>
+          <div class="form-actions">
+            <button class="btn btn-secondary" id="direct-download-action-btn" type="button">加入下载</button>
+            <button class="btn btn-primary" id="direct-play-action-btn" type="button">立即播放</button>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- Toast 提示容器 -->
+    <div class="toast-container" id="toast-container" aria-live="polite"></div>
+  </div>
+
+  <script src="app.js"></script>
+</body>
+</html>
